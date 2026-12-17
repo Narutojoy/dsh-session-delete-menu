@@ -27,7 +27,7 @@ jobs:
       - name: Upload install package
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-session-delete-menu-0.2.0
+          name: dsh-session-delete-menu-0.2.1
           path: dist/*.tgz
           if-no-files-found: error
           retention-days: 14

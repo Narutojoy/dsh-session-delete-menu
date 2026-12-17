@@ -138,12 +138,35 @@ async function assertInactive(sessions, agents, id) {
   if (sessions?.get(id) || agents?.get(id)) refuse(409, 'live-session');
 }
 
+async function readDeleteMetadata(entryPath, id) {
+  const path = join(entryPath, '.dsh-session-delete-meta.json');
+  let info;
+  try {
+    info = await lstat(path);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null; // Legacy backup: retain old restore behavior.
+    throw error;
+  }
+  if (!info.isFile() || info.isSymbolicLink()) refuse(409, 'unsafe-trash-entry');
+  let metadata;
+  try {
+    metadata = JSON.parse(await readFile(path, 'utf8'));
+  } catch {
+    refuse(409, 'unsafe-trash-entry');
+  }
+  if (metadata?.id !== id || typeof metadata.wasGrouped !== 'boolean') {
+    refuse(409, 'unsafe-trash-entry');
+  }
+  return { path, wasGrouped: metadata.wasGrouped };
+}
+
 export async function restoreTrash(ctx, group, entry) {
   const { persistence, workspaceRegistry, sessions, agents } = ctx;
   const located = await locateEntry(persistence, group, entry);
   const { root, entryPath, id } = located;
   await assertInactive(sessions, agents, id);
   await validateSessionLog(entryPath);
+  const metadata = await readDeleteMetadata(entryPath, id);
 
   const targetGroup = join(root, group);
   await checkedDirectory(targetGroup, root);
@@ -159,25 +182,35 @@ export async function restoreTrash(ctx, group, entry) {
   await rename(entryPath, target);
   try {
     const stat = await persistence.stat(id);
-    if (stat?.header?.id !== id || typeof stat.header.cwd !== 'string' || !stat.header.cwd) {
-      refuse(409, 'restore-validation-failed');
-    }
-    const cwd = await realpath(stat.header.cwd);
-    const workspaces = workspaceRegistry.list();
-    const workspace = await (async () => {
-      for (const candidate of workspaces) {
-        try {
-          if (await realpath(candidate.path) === cwd) return candidate;
-        } catch {
-          // A missing workspace directory cannot safely receive this session.
-        }
+    if (stat?.header?.id !== id) refuse(409, 'restore-validation-failed');
+
+    // New backups carry the original grouping state. An ungrouped session is
+    // restored to its original persistence directory without being attached
+    // to a workspace just because its cwd happens to match one.
+    if (metadata?.wasGrouped !== false) {
+      if (typeof stat.header.cwd !== 'string' || !stat.header.cwd) {
+        refuse(409, 'restore-validation-failed');
       }
-      return undefined;
-    })();
-    if (!workspace || typeof workspace.attachSession !== 'function') {
-      refuse(409, 'workspace-not-found');
+      const cwd = await realpath(stat.header.cwd);
+      const workspaces = workspaceRegistry.list();
+      const workspace = await (async () => {
+        for (const candidate of workspaces) {
+          try {
+            if (await realpath(candidate.path) === cwd) return candidate;
+          } catch {
+            // Skip workspace paths that are no longer available.
+          }
+        }
+        return undefined;
+      })();
+      if (!workspace || typeof workspace.attachSession !== 'function') {
+        refuse(409, 'workspace-not-found');
+      }
+      await workspace.attachSession(id);
     }
-    await workspace.attachSession(id);
+
+    // The marker is only needed while the session is in the trash.
+    if (metadata) await rm(metadata.path, { force: false });
   } catch (error) {
     await rename(target, entryPath).catch(() => {});
     throw error;

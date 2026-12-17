@@ -138,8 +138,8 @@ async function assertInactive(sessions, agents, id) {
   if (sessions?.get(id) || agents?.get(id)) refuse(409, 'live-session');
 }
 
-async function readDeleteMetadata(entryPath, id) {
-  const path = join(entryPath, '.dsh-session-delete-meta.json');
+async function readDeleteMetadata(groupPath, entry, id) {
+  const path = join(groupPath, entry + '.meta.json');
   let info;
   try {
     info = await lstat(path);
@@ -167,7 +167,7 @@ export async function restoreTrash(ctx, group, entry) {
   const { root, entryPath, id } = located;
   await assertInactive(sessions, agents, id);
   await validateSessionLog(entryPath);
-  const metadata = await readDeleteMetadata(entryPath, id);
+  const metadata = await readDeleteMetadata(located.groupPath, entry, id);
 
   const targetGroup = join(root, group);
   await checkedDirectory(targetGroup, root);
@@ -223,6 +223,14 @@ export async function deleteTrash(ctx, group, entry) {
   const located = await locateEntry(ctx.sessionPersistence ?? ctx.persistence, group, entry);
   await assertInactive(ctx.sessions, ctx.agents, located.id);
   await rm(located.entryPath, { recursive: true, force: false });
+  // Metadata is a sibling sidecar, not part of the session payload.
+  const sidecar = join(located.groupPath, entry + '.meta.json');
+  try {
+    const info = await lstat(sidecar);
+    if (info.isFile() && !info.isSymbolicLink()) await rm(sidecar, { force: false });
+  } catch {
+    // The backup is already permanently deleted; sidecar cleanup is best effort.
+  }
   return { ok: true, id: located.id };
 }
 

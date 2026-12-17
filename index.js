@@ -1,6 +1,7 @@
 import { lstat, mkdir, realpath, rename } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { deleteTrash, emptyTrash, listTrash, restoreTrash, TrashRefused } from './trash.js';
 
 export const name = 'session-delete-menu';
 export const inject = ['webServer', 'workspaceRegistry', 'sessionPersistence', 'sessions', 'agents'];
@@ -130,27 +131,70 @@ export function apply(ctx) {
     return;
   }
   const deleting = new Set();
+  const trashMutating = new Set();
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact', auth: 'required', path: route,
     async handler(req, res, peer) {
-      if (req.method !== 'POST') return reply(res, 405, { code: 'method' });
-      if (peer?.principal?.kind !== 'owner' || req.headers['x-dsh-session-delete'] !== 'confirmed') {
-        return reply(res, 403, { code: 'forbidden' });
-      }
-      const id = new URL(req.url, 'http://localhost').searchParams.get('id');
-      if (!idPattern.test(id ?? '')) return reply(res, 400, { code: 'invalid' });
-      if (deleting.has(id)) return reply(res, 409, { code: 'busy' });
-      deleting.add(id);
-      try {
-        await moveSession(ctx, id);
-        reply(res, 200, { ok: true });
-      } catch (error) {
-        if (error instanceof Refused) reply(res, error.status, { code: error.message });
-        else {
-          ctx.logger.warn('Failed to move a session to backup: ' + String(error));
-          reply(res, 500, { code: 'failed' });
+      const url = new URL(req.url, 'http://localhost');
+      const action = url.searchParams.get('action');
+      if (peer?.principal?.kind !== 'owner') return reply(res, 403, { code: 'forbidden' });
+
+      if (req.method === 'GET') {
+        if (action !== 'list') return reply(res, 400, { code: 'invalid' });
+        try {
+          const items = await listTrash(ctx.sessionPersistence);
+          return reply(res, 200, { ok: true, items });
+        } catch (error) {
+          if (error instanceof TrashRefused) return reply(res, error.status, { code: error.code });
+          ctx.logger.warn('Failed to list session backups: ' + String(error));
+          return reply(res, 500, { code: 'failed' });
         }
-      } finally { deleting.delete(id); }
+      }
+
+      if (req.method !== 'POST') return reply(res, 405, { code: 'method' });
+      if (req.headers['x-dsh-session-delete'] !== 'confirmed') return reply(res, 403, { code: 'forbidden' });
+
+      // No action preserves the original 0.1.2 delete endpoint for compatibility.
+      const operation = action ?? 'delete';
+      if (operation === 'delete') {
+        const id = url.searchParams.get('id');
+        if (!idPattern.test(id ?? '')) return reply(res, 400, { code: 'invalid' });
+        if (deleting.has(id)) return reply(res, 409, { code: 'busy' });
+        deleting.add(id);
+        try {
+          await moveSession(ctx, id);
+          return reply(res, 200, { ok: true });
+        } catch (error) {
+          if (error instanceof Refused) return reply(res, error.status, { code: error.message });
+          ctx.logger.warn('Failed to move a session to backup: ' + String(error));
+          return reply(res, 500, { code: 'failed' });
+        } finally { deleting.delete(id); }
+      }
+
+      const group = url.searchParams.get('group');
+      const entry = url.searchParams.get('entry');
+      const lock = operation === 'empty' ? '__empty__' : String(group) + '/' + String(entry);
+      if (trashMutating.has(lock)) return reply(res, 409, { code: 'busy' });
+      trashMutating.add(lock);
+      try {
+        if (operation === 'restore') {
+          const result = await restoreTrash(ctx, group, entry);
+          return reply(res, 200, result);
+        }
+        if (operation === 'permanent-delete') {
+          const result = await deleteTrash(ctx, group, entry);
+          return reply(res, 200, result);
+        }
+        if (operation === 'empty') {
+          const result = await emptyTrash(ctx);
+          return reply(res, result.ok ? 200 : 207, result);
+        }
+        return reply(res, 400, { code: 'invalid' });
+      } catch (error) {
+        if (error instanceof TrashRefused) return reply(res, error.status, { code: error.code });
+        ctx.logger.warn('Failed to update session backups: ' + String(error));
+        return reply(res, 500, { code: 'failed' });
+      } finally { trashMutating.delete(lock); }
     },
   }));
 }

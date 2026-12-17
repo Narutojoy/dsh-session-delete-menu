@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-delete-menu",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DeepSeek Harness 会话删除与本地回收站：支持备份、恢复和永久删除。",
   "type": "module",
   "main": "./index.js",

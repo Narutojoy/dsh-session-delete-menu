@@ -1,5 +1,5 @@
 import { lstat, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 const idPattern = /^session-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const entryPattern = /^(\d+)-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}__(session-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i;
@@ -131,7 +131,7 @@ async function assertInactive(sessions, agents, id) {
 export async function restoreTrash(ctx, group, entry) {
   const { persistence, workspaceRegistry, sessions, agents } = ctx;
   const located = await locateEntry(persistence, group, entry);
-  const { root, groupPath, entryPath, id } = located;
+  const { root, entryPath, id } = located;
   await assertInactive(sessions, agents, id);
 
   const targetGroup = join(root, group);

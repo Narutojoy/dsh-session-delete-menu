@@ -1,0 +1,22 @@
+name: Verify
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.9.0"
+      - run: node --check index.js
+      - run: node --check trash.js
+      - run: node --check client.js
+      - run: npm test

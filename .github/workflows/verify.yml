@@ -20,3 +20,14 @@ jobs:
       - run: node --check trash.js
       - run: node --check client.js
       - run: npm test
+      - name: Pack plugin
+        run: |
+          mkdir -p dist
+          npm pack --pack-destination dist
+      - name: Upload install package
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-session-delete-menu-0.2.0
+          path: dist/*.tgz
+          if-no-files-found: error
+          retention-days: 14

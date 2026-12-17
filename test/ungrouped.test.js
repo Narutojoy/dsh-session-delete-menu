@@ -46,7 +46,6 @@ async function fixture(grouped) {
   };
   const ctx = {
     sessionPersistence: persistence,
-    persistence,
     workspaceRegistry: { list: () => grouped ? [workspace] : [] },
     sessions: { get: () => undefined },
     agents: { get: () => undefined },

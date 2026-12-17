@@ -49,5 +49,8 @@
     "dsh-plugin",
     "deepseek-harness",
     "session-management"
-  ]
+  ],
+  "scripts": {
+    "test": "node --test"
+  }
 }

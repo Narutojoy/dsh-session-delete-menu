@@ -73,7 +73,7 @@ test('restores an ungrouped session without attaching it to a workspace', async 
   const [entry] = await readdir(trashGroup);
   // Confirm the delete marker exists before restore begins; this separates a
   // move/metadata failure from a restore-path failure.
-  await readFile(join(trashGroup, entry, '.dsh-session-delete-meta.json'), 'utf8');
+  await readFile(join(trashGroup, entry + '.meta.json'), 'utf8');
   const result = await restoreTrash(f.ctx, f.group, entry);
 
   assert.deepEqual(result, { ok: true, id: f.id });

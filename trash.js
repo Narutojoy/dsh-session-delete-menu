@@ -45,7 +45,7 @@ async function checkedDirectory(path, parent) {
 
 async function validateSessionLog(path) {
   const entries = await readdir(path, { withFileTypes: true });
-  const logs = entries.filter(entry => /^session\\.v\\d+\\.jsonl(?:\\.zstd)?$/.test(entry.name));
+  const logs = entries.filter(entry => /^session\.v\d+\.jsonl(?:\.zstd)?$/.test(entry.name));
   if (!logs.length || logs.some(entry => !entry.isFile() || entry.isSymbolicLink()) ||
       entries.some(entry => entry.isSymbolicLink())) {
     refuse(409, 'unsafe-trash-entry');

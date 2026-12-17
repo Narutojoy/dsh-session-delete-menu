@@ -13,7 +13,7 @@ DeepSeek Harness 桌面插件。右键左侧会话选择 **「删除对话」**�
 
 ## 备份位置
 
-默认位于 DSH 数据目录下的 `.session-trash`（Windows 默认数据目录为 `%USERPROFILE%\\.dsh`；自定义路径以本机配置为准）。回收站面板直接扫描该目录。标题和工作区信息优先读取 `session_projcache`；缓存不可用时显示 Session ID 和备份分组。
+默认位于 DSH 数据目录下的 `.session-trash`（Windows 默认数据目录为 `%USERPROFILE%\.dsh`；自定义路径以本机配置为准）。回收站面板直接扫描该目录。标题和工作区信息优先读取 `session_projcache`；缓存不可用时显示 Session ID 和备份分组。
 
 插件不会自动清理回收站。永久删除和清空操作不可撤销。请勿手动修改回收站目录结构。
 
@@ -22,7 +22,7 @@ DeepSeek Harness 桌面插件。右键左侧会话选择 **「删除对话」**�
 使用 Node.js 24.9 或更高版本。下载 GitHub Releases 中的 `.tgz`，用 Desktop 自带 CLI 安装，再重启 DSH。请按实际位置替换路径：
 
 ```powershell
-& 'C:\\path\\to\\dsh\\resources\\runtime\\cli\\bin\\dsh.cmd' plugin --profile desktop add 'C:\\path\\to\\dsh-session-delete-menu-0.2.0.tgz'
+& 'C:\path\to\dsh\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'C:\path\to\dsh-session-delete-menu-0.2.0.tgz'
 ```
 
 卸载：用同一 CLI 执行 `plugin --profile desktop remove dsh-session-delete-menu`。卸载不会自动恢复或删除回收站备份。

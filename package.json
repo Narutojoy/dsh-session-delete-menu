@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-delete-menu",
-  "version": "0.1.2",
-  "description": "DeepSeek Harness 删除对话：右键确认后从侧栏移除会话，记录保留在本地备份。",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness 会话删除与本地回收站：支持备份、恢复和永久删除。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -11,13 +11,13 @@
   "files": [
     "index.js",
     "client.js",
+    "trash.js",
     "cordis.patch.yml",
     "README.md",
     "LICENSE",
     "RELEASE_NOTES.md"
   ],
   "engines": {
-
     "node": ">=24.9.0"
   },
   "dsh": {
@@ -35,15 +35,15 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GxyFly/dsh-session-delete-menu.git"
+    "url": "git+https://github.com/Narutojoy/dsh-session-delete-menu.git"
   },
-  "homepage": "https://github.com/GxyFly/dsh-session-delete-menu#readme",
+  "homepage": "https://github.com/Narutojoy/dsh-session-delete-menu#readme",
   "bugs": {
-    "url": "https://github.com/GxyFly/dsh-session-delete-menu/issues"
+    "url": "https://github.com/Narutojoy/dsh-session-delete-menu/issues"
   },
   "meta": {
-    "title": "删除对话",
-    "description": "DeepSeek Harness 删除对话：右键确认后从侧栏移除会话，记录保留在本地备份。"
+    "title": "会话回收站",
+    "description": "删除对话并将记录保留在本地回收站，可恢复或永久删除。"
   },
   "keywords": [
     "dsh-plugin",

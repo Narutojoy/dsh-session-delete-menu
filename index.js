@@ -174,7 +174,7 @@ export function apply(ctx) {
       const group = url.searchParams.get('group');
       const entry = url.searchParams.get('entry');
       const lock = operation === 'empty' ? '__empty__' : String(group) + '/' + String(entry);
-      if (trashMutating.has(lock)) return reply(res, 409, { code: 'busy' });
+      if (operation === 'empty' ? trashMutating.size > 0 : (trashMutating.has(lock) || trashMutating.has('__empty__'))) return reply(res, 409, { code: 'busy' });
       trashMutating.add(lock);
       try {
         if (operation === 'restore') {

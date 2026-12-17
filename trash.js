@@ -43,6 +43,15 @@ async function checkedDirectory(path, parent) {
   return canonical;
 }
 
+async function validateSessionLog(path) {
+  const entries = await readdir(path, { withFileTypes: true });
+  const logs = entries.filter(entry => /^session\\.v\\d+\\.jsonl(?:\\.zstd)?$/.test(entry.name));
+  if (!logs.length || logs.some(entry => !entry.isFile() || entry.isSymbolicLink()) ||
+      entries.some(entry => entry.isSymbolicLink())) {
+    refuse(409, 'unsafe-trash-entry');
+  }
+}
+
 async function cacheFor(cacheRoot, id) {
   const path = join(cacheRoot, id + '.json');
   try {
@@ -97,6 +106,7 @@ export async function listTrash(persistence) {
       const entryPath = join(groupPath, entryItem.name);
       try {
         await checkedDirectory(entryPath, groupPath);
+        await validateSessionLog(entryPath);
         const cache = await cacheFor(cacheRoot, match[2]);
         result.push(displayItem(groupItem.name, entryItem.name, cache));
       } catch {
@@ -133,6 +143,7 @@ export async function restoreTrash(ctx, group, entry) {
   const located = await locateEntry(persistence, group, entry);
   const { root, entryPath, id } = located;
   await assertInactive(sessions, agents, id);
+  await validateSessionLog(entryPath);
 
   const targetGroup = join(root, group);
   await checkedDirectory(targetGroup, root);

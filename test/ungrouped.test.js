@@ -3,15 +3,13 @@ import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { afterEach, test } from 'node:test';
+import { test } from 'node:test';
 import { moveSession } from '../index.js';
 import { restoreTrash } from '../trash.js';
 
-const fixtures = [];
-
-async function fixture(grouped) {
+async function fixture(grouped, t) {
   const home = await mkdtemp(join(tmpdir(), 'dsh-ungrouped-test-'));
-  fixtures.push(home);
+  t.after(() => rm(home, { recursive: true, force: true }));
   const root = join(home, 'sessions');
   const workspacePath = join(home, 'project');
   const group = '--project--';
@@ -55,12 +53,8 @@ async function fixture(grouped) {
   return { home, root, group, id, sessionDir, logPath, persistence, ctx, detached, attached };
 }
 
-afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map(path => rm(path, { recursive: true, force: true })));
-});
-
-test('deletes an ungrouped session using its verified persistence location', async () => {
-  const f = await fixture(false);
+test('deletes an ungrouped session using its verified persistence location', async t => {
+  const f = await fixture(false, t);
   await moveSession(f.ctx, f.id);
 
   await assert.rejects(readFile(f.logPath), { code: 'ENOENT' });
@@ -71,8 +65,8 @@ test('deletes an ungrouped session using its verified persistence location', asy
   assert.deepEqual(f.detached, []);
 });
 
-test('restores an ungrouped session without attaching it to a workspace', async () => {
-  const f = await fixture(false);
+test('restores an ungrouped session without attaching it to a workspace', async t => {
+  const f = await fixture(false, t);
   await moveSession(f.ctx, f.id);
 
   const trashGroup = join(f.home, '.session-trash', f.group);
@@ -84,8 +78,8 @@ test('restores an ungrouped session without attaching it to a workspace', async 
   assert.deepEqual(f.attached, []);
 });
 
-test('keeps workspace detach and reattach for grouped sessions', async () => {
-  const f = await fixture(true);
+test('keeps workspace detach and reattach for grouped sessions', async t => {
+  const f = await fixture(true, t);
   await moveSession(f.ctx, f.id);
   assert.deepEqual(f.detached, [f.id]);
 

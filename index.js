@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath, rename } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { deleteTrash, emptyTrash, listTrash, restoreTrash, TrashRefused } from './trash.js';
@@ -70,10 +70,14 @@ function idle(agent) {
   return !agent || (agent.status === 'idle' && agent.phase?.kind === 'idle' && agent.inbox?.hasPending === false);
 }
 
-async function moveSession(ctx, id) {
-  const workspace = ctx.workspaceRegistry.list().find(item => item.sessionIds.includes(id));
-  if (!workspace) throw new Refused(404, 'not-found');
-  if (typeof workspace.detachSession !== 'function') throw new Refused(409, 'unsupported-storage');
+export async function moveSession(ctx, id) {
+  const workspaces = ctx.workspaceRegistry.list();
+  if (!Array.isArray(workspaces)) throw new Refused(409, 'unsupported-storage');
+  // A session in the ungrouped list has no workspace membership. Its durable
+  // persistence record is still authoritative, so do not reject it merely
+  // because no workspace lists the id.
+  const workspace = workspaces.find(item => Array.isArray(item.sessionIds) && item.sessionIds.includes(id));
+  if (workspace && typeof workspace.detachSession !== 'function') throw new Refused(409, 'unsupported-storage');
   const activity = await ctx.waterfall('workspace/session-activity', { sessionId: id }, () => Promise.resolve([]));
   const agent = ctx.agents.get(id);
   if (activity.length || !idle(agent)) throw new Refused(409, 'busy');
@@ -107,9 +111,14 @@ async function moveSession(ctx, id) {
       throw new Refused(409, 'live-session');
     }
     await rename(source, dest);
+    const metadataPath = join(dest, '.dsh-session-delete-meta.json');
     try {
-      await workspace.detachSession(id);
+      // Remember whether this session was actually grouped. Restore uses this
+      // bit to avoid silently attaching an originally ungrouped session.
+      await writeFile(metadataPath, JSON.stringify({ id, wasGrouped: Boolean(workspace) }), { flag: 'wx', mode: 0o600 });
+      if (workspace) await workspace.detachSession(id);
     } catch (error) {
+      await rm(metadataPath, { force: true }).catch(() => {});
       await rename(dest, source);
       throw error;
     }

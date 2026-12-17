@@ -111,7 +111,7 @@ export async function moveSession(ctx, id) {
       throw new Refused(409, 'live-session');
     }
     await rename(source, dest);
-    const metadataPath = join(dest, '.dsh-session-delete-meta.json');
+    const metadataPath = dest + '.meta.json';
     try {
       // Remember whether this session was actually grouped. Restore uses this
       // bit to avoid silently attaching an originally ungrouped session.

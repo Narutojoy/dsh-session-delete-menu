@@ -161,7 +161,8 @@ async function readDeleteMetadata(entryPath, id) {
 }
 
 export async function restoreTrash(ctx, group, entry) {
-  const { persistence, workspaceRegistry, sessions, agents } = ctx;
+  const { workspaceRegistry, sessions, agents } = ctx;
+  const persistence = ctx.sessionPersistence ?? ctx.persistence;
   const located = await locateEntry(persistence, group, entry);
   const { root, entryPath, id } = located;
   await assertInactive(sessions, agents, id);
@@ -219,7 +220,7 @@ export async function restoreTrash(ctx, group, entry) {
 }
 
 export async function deleteTrash(ctx, group, entry) {
-  const located = await locateEntry(ctx.sessionPersistence, group, entry);
+  const located = await locateEntry(ctx.sessionPersistence ?? ctx.persistence, group, entry);
   await assertInactive(ctx.sessions, ctx.agents, located.id);
   await rm(located.entryPath, { recursive: true, force: false });
   return { ok: true, id: located.id };

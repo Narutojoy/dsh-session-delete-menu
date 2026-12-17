@@ -60,7 +60,7 @@ test('deletes an ungrouped session using its verified persistence location', asy
   await assert.rejects(readFile(f.logPath), { code: 'ENOENT' });
   const trashGroup = join(f.home, '.session-trash', f.group);
   const [entry] = await readdir(trashGroup);
-  const marker = JSON.parse(await readFile(join(trashGroup, entry, '.dsh-session-delete-meta.json'), 'utf8'));
+  const marker = JSON.parse(await readFile(join(trashGroup, entry + '.meta.json'), 'utf8'));
   assert.deepEqual(marker, { id: f.id, wasGrouped: false });
   assert.deepEqual(f.detached, []);
 });
